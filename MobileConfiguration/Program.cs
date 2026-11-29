@@ -88,6 +88,10 @@ TransactionProcessing.Shared.Logger.Logger.Initialise(logger, "MobileConfigurati
 
 builder.Host.UseWindowsService();
 builder.WebHost.ConfigureTransactionProcessingHttps();
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.ListenAnyIP(9200, listenOptions => listenOptions.UseHttps());
+});
 
 String path = Assembly.GetExecutingAssembly().Location;
 path = Path.GetDirectoryName(path);
