@@ -23,6 +23,7 @@ using TransactionProcessing.CertificateDefaults;
 using TransactionProcessing.UnionResults;
 using TransactionProcessing.UnionResults.AspNetCore;
 using MobileConfiguration.OpenApi;
+using TransactionProcessing.ConfigurationService;
 using ILogger = Microsoft.Extensions.Logging.ILogger;
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
@@ -87,11 +88,38 @@ NLog.Logger logger = LogManager.GetLogger("MobileConfiguration");
 TransactionProcessing.Shared.Logger.Logger.Initialise(logger, "MobileConfiguration");
 
 builder.Host.UseWindowsService();
-builder.WebHost.ConfigureTransactionProcessingHttps();
-builder.WebHost.ConfigureKestrel(options =>
+
+// Now get the values from the config
+bool isIntegrationTest = builder.Environment.IsEnvironment("IntegrationTest");
+IReadOnlySet<IConfigurationProvider> trackedProviders = builder.Configuration.TrackConfigurationProviders(configuration =>
 {
-    options.ListenAnyIP(9200, listenOptions => listenOptions.UseHttps());
+    configuration.AddConfigurationService(options => {
+        string? configServiceUrl = Environment.GetEnvironmentVariable("CONFIG_SERVICE_URL");
+        string baseAddress = string.IsNullOrWhiteSpace(configServiceUrl)
+            ? configuration["ConfigurationHost:BaseAddress"]!
+            : configServiceUrl;
+        options.BaseAddress = new Uri(baseAddress);
+        options.ServiceId = configuration["ConfigurationHost:ServiceId"]!;
+        options.ApiKey = configuration["ConfigurationHost:ApiKey"]!;
+
+        if (isIntegrationTest) {
+            options.HttpClient = new HttpClient(new HttpClientHandler {
+                                                                          ServerCertificateCustomValidationCallback = (message, cert, chain, errors) => true
+                                                                      });
+        }
+    });
+
+    configuration.AddInMemoryCollection(new Dictionary<string, string?> {
+                                                                            ["HealthMonitoring:Service:Version"] =
+                                                                                Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "0.0.0.0"
+                                                                        });
+
+    // Add any other sources you want the endpoint to include here.
+
 });
+builder.Configuration.AddEnvironmentVariables();
+
+builder.WebHost.ConfigureTransactionProcessingHttps();
 
 String path = Assembly.GetExecutingAssembly().Location;
 path = Path.GetDirectoryName(path);
@@ -193,10 +221,10 @@ app.AddExceptionHandler();
 
 // Minimal API endpoints (handler pattern)
 String configBaseRoute = "/api/transactionmobile/configuration";
-
+app.MapConfigurationEndpoint(trackedProviders);
 var configurationApi = app.MapGroup(configBaseRoute).AddUnionResultFilter();
 
-configurationApi.MapPost("", MobileConfiguration.Handlers.TransactionMobileConfigurationHandler.PostConfiguration)
+configurationApi.MapPost(String.Empty, MobileConfiguration.Handlers.TransactionMobileConfigurationHandler.PostConfiguration)
     .WithName("CreateTransactionMobileConfiguration")
     .WithTags("Mobile Configuration")
     .WithSummary("Create a mobile configuration")
