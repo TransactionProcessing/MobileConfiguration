@@ -2,12 +2,20 @@ using HealthChecks.UI.Client;
 using HealthMonitoring.Client;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using MobileConfiguration.Database;
+using MobileConfiguration.Database.Entities;
 using MobileConfiguration.DataTransferObjects;
+using MobileConfiguration.OpenApi;
 using MobileConfiguration.Repository;
 using NLog;
 using NLog.Extensions.Logging;
 using Sentry.Extensibility;
+using System.Reflection;
+using System.Text.Json;
+using TransactionProcessing.ApiDefaults;
+using TransactionProcessing.CertificateDefaults;
+using TransactionProcessing.ConfigurationService;
 using TransactionProcessing.Shared.EntityFramework;
 using TransactionProcessing.Shared.Extensions;
 using TransactionProcessing.Shared.General;
@@ -15,53 +23,12 @@ using TransactionProcessing.Shared.Logger;
 using TransactionProcessing.Shared.Logger.TennantContext;
 using TransactionProcessing.Shared.Middleware;
 using TransactionProcessing.Shared.Serialisation;
-using System.Reflection;
-using System.Text.Json;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
-using TransactionProcessing.ApiDefaults;
-using TransactionProcessing.CertificateDefaults;
 using TransactionProcessing.UnionResults;
 using TransactionProcessing.UnionResults.AspNetCore;
-using MobileConfiguration.OpenApi;
-using TransactionProcessing.ConfigurationService;
 using ILogger = Microsoft.Extensions.Logging.ILogger;
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
-
-IConfigurationRoot configuration = new ConfigurationBuilder()
-    .AddJsonFile("appsettings.json", optional: true, reloadOnChange: true)
-    .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true)
-    .AddJsonFile("/home/txnproc/config/appsettings.json", true, true)
-    .AddJsonFile($"/home/txnproc/config/appsettings.{builder.Environment.EnvironmentName}.json", optional: true)
-    .AddJsonFile($"/home/txnproc/config/appsettings.local.json", optional: true)
-    .AddEnvironmentVariables()
-    .AddInMemoryCollection(new Dictionary<string, string?>
-    {
-        ["HealthMonitoring:Service:Version"] = Assembly.GetEntryAssembly()?.GetName().Version?.ToString() ?? "0.0.0.0"
-    }).Build();
-
-ConfigurationReader.Initialise(configuration);
-
-// Configure Sentry on the webBuilder using the config snapshot.
-var sentrySection = ConfigurationReader.GetValueOrDefault("SentryConfiguration", "Dsn", "N/A");
-if (sentrySection != "N/A")
-{
-    // Replace the condition below if you intended to only enable Sentry in certain environments.
-    if (builder.Environment.IsDevelopment() == false)
-    {
-        builder.WebHost.UseSentry(o =>
-        {
-            o.Dsn = sentrySection;
-            o.SendDefaultPii = true;
-            o.MaxRequestBodySize = RequestSize.Always;
-            o.CaptureBlockingCalls = ConfigurationReader.GetValueOrDefault("SentryConfiguration", "CaptureBlockingCalls", false);
-            o.IncludeActivityData = ConfigurationReader.GetValueOrDefault("SentryConfiguration", "IncludeActivityData", false);
-            o.Release = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "unknown";
-        });
-    }
-}
-
 
 String contentRoot = Directory.GetCurrentDirectory();
 
@@ -118,6 +85,26 @@ IReadOnlySet<IConfigurationProvider> trackedProviders = builder.Configuration.Tr
 
 });
 builder.Configuration.AddEnvironmentVariables();
+
+ConfigurationReader.Initialise(builder.Configuration);
+
+// Configure Sentry on the webBuilder using the config snapshot.
+var sentrySection = ConfigurationReader.GetValueOrDefault("SentryConfiguration", "Dsn", "N/A");
+if (sentrySection != "N/A") {
+    // Replace the condition below if you intended to only enable Sentry in certain environments.
+    if (builder.Environment.IsDevelopment() == false) {
+        builder.WebHost.UseSentry(o => {
+            o.Dsn = sentrySection;
+            o.SendDefaultPii = true;
+            o.MaxRequestBodySize = RequestSize.Always;
+            o.CaptureBlockingCalls = ConfigurationReader.GetValueOrDefault("SentryConfiguration", "CaptureBlockingCalls", false);
+            o.IncludeActivityData = ConfigurationReader.GetValueOrDefault("SentryConfiguration", "IncludeActivityData", false);
+            o.Release = Assembly.GetExecutingAssembly().GetName().Version?.ToString() ?? "unknown";
+        });
+    }
+}
+
+
 
 builder.WebHost.ConfigureTransactionProcessingHttps();
 
