@@ -25,6 +25,7 @@ using TransactionProcessing.Shared.Middleware;
 using TransactionProcessing.Shared.Serialisation;
 using TransactionProcessing.UnionResults;
 using TransactionProcessing.UnionResults.AspNetCore;
+using Configuration = MobileConfiguration.DataTransferObjects.Configuration;
 using ILogger = Microsoft.Extensions.Logging.ILogger;
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
@@ -178,7 +179,7 @@ builder.Services.AddHealthChecks().AddSqlServer(
     failureStatus: HealthStatus.Degraded,
     tags: new[] { "db", "sql", "sqlserver" });
 
-builder.Services.AddHealthMonitoringRegistration(configuration);
+builder.Services.AddHealthMonitoringRegistration(builder.Configuration);
 
 builder.Services.AddApiDefaults(options => {
     options.Title = "Mobile Configuration";
