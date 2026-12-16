@@ -24,7 +24,7 @@
     <PackageVersion Include="Microsoft.Extensions.Hosting.WindowsServices" Version="11.0.0" />
     <PackageVersion Include="Sentry.AspNetCore" Version="7.0.1" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="11.0.0" />
-    <PackageVersion Include="TransactionProcessing.ApiDefaults" Version="2026.12.4" />
-    <PackageVersion Include="TransactionProcessing.CertificateDefaults" Version="2026.12.4" />
+    <PackageVersion Include="TransactionProcessing.ApiDefaults" Version="2026.12.5" />
+    <PackageVersion Include="TransactionProcessing.CertificateDefaults" Version="2026.12.5" />
   </ItemGroup>
 </Project>

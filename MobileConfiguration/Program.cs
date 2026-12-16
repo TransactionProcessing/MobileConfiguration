@@ -3,6 +3,7 @@ using HealthMonitoring.Client;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Configuration.Memory;
 using MobileConfiguration.Database;
 using MobileConfiguration.Database.Entities;
 using MobileConfiguration.DataTransferObjects;
