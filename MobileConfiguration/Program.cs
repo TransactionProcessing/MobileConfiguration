@@ -2,6 +2,7 @@ using HealthChecks.UI.Client;
 using HealthMonitoring.Client;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration.Memory;
 using MobileConfiguration.Database;
 using MobileConfiguration.DataTransferObjects;
 using MobileConfiguration.Repository;
@@ -27,6 +28,15 @@ using ILogger = Microsoft.Extensions.Logging.ILogger;
 using LogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
+
+// Enable shared certificate rotation by default while allowing deployment overrides.
+builder.Configuration.Sources.Insert(0, new MemoryConfigurationSource
+{
+    InitialData = new Dictionary<string, string?>
+    {
+        ["ServiceOptions:KestrelOptions:ReloadEnabled"] = "true"
+    }
+});
 
 IConfigurationRoot configuration = new ConfigurationBuilder()
     .AddJsonFile("appsettings.json", optional: true, reloadOnChange: true)
